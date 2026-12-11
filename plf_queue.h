@@ -1898,6 +1898,7 @@ PLF_CONSTFUNC void swap (plf::queue<element_type, q_priority, allocator_type> &a
 
 #ifdef PLF_QUEUE_DEFINES
 	#include "plf_tools_undef.h"
+	#undef PLF_QUEUE_DEFINES
 #endif
 
 #endif // PLF_QUEUE_H
