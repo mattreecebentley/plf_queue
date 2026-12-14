@@ -326,11 +326,9 @@ private:
 	#ifdef PLF_TYPE_TRAITS_SUPPORT // moving from source path only occurs if type traits are supported in consolidate()
 		template <bool is_move = false>
 	#endif
-	PLF_CONSTFUNC void copy_from_source(const queue &source)
+	PLF_CONSTFUNC void copy_from_source(const queue &source) // Note: this function is only called on an empty un-initialize()'d stack
 	{
-		assert(&source != this);
-
-		if (source.total_size == 0) return;
+		if (source.total_size == 0) return; // Also covers source == this due to the note above
 
 		group_pointer_type current_copy_group = source.first_group;
 		const group_pointer_type end_copy_group = source.current_group;
@@ -783,7 +781,7 @@ public:
 
 	PLF_CONSTFUNC queue & operator = (const queue &source)
 	{
-		assert(&source != this);
+		if (&source == this) return *this;
 
 		destroy_all_data();
 		blank(); // In case the copy below throws
@@ -1454,7 +1452,6 @@ public:
 		#ifdef PLF_MOVE_SEMANTICS_SUPPORT
 			PLF_CONSTFUNC queue_iterator & operator = (queue_iterator &&source) PLF_NOEXCEPT
 			{
-				assert(&source != this);
 				group_pointer = std::move(source.group_pointer);
 				element_pointer = std::move(source.element_pointer);
 				return *this;
@@ -1737,7 +1734,6 @@ public:
 		#ifdef PLF_MOVE_SEMANTICS_SUPPORT
 			PLF_CONSTFUNC queue_reverse_iterator& operator = (queue_reverse_iterator &&source) PLF_NOEXCEPT
 			{
-				assert(&source != this);
 				current = std::move(source.current);
 				return *this;
 			}
@@ -1750,7 +1746,6 @@ public:
 				PLF_CONSTFUNC queue_reverse_iterator& operator = (queue_reverse_iterator<!is_const_r> &&source) PLF_NOEXCEPT
 			#endif
 			{
-				assert(&source != this);
 				current = std::move(source.current);
 				return *this;
 			}
