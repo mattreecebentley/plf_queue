@@ -257,23 +257,22 @@ private:
 		#ifdef PLF_EXCEPTIONS_SUPPORT
 			try
 			{
-				#ifdef PLF_VARIADICS_SUPPORT
-					PLF_CONSTRUCT(group_allocator_type, group_allocator_pair, previous_group->next_group, static_cast<allocator_type &>(*this), capacity, previous_group);
-				#else
-					PLF_CONSTRUCT(group_allocator_type, group_allocator_pair, previous_group->next_group, group(static_cast<allocator_type &>(*this), capacity, previous_group));
-				#endif
+		#endif
+
+		#ifdef PLF_VARIADICS_SUPPORT
+			PLF_CONSTRUCT(group_allocator_type, group_allocator_pair, previous_group->next_group, static_cast<allocator_type &>(*this), capacity, previous_group);
+		#else
+			PLF_CONSTRUCT(group_allocator_type, group_allocator_pair, previous_group->next_group, group(static_cast<allocator_type &>(*this), capacity, previous_group));
+		#endif
+
+		#ifdef PLF_EXCEPTIONS_SUPPORT
 			}
 			catch (...)
 			{
 				PLF_DEALLOCATE(group_allocator_type, group_allocator_pair, previous_group->next_group, 1);
+				previous_group->next_group = NULL;
 				throw;
 			}
-		#else
-			#ifdef PLF_VARIADICS_SUPPORT
-				PLF_CONSTRUCT(group_allocator_type, group_allocator_pair, previous_group->next_group, static_cast<allocator_type &>(*this), capacity, previous_group);
-			#else
-				PLF_CONSTRUCT(group_allocator_type, group_allocator_pair, previous_group->next_group, group(static_cast<allocator_type &>(*this), capacity, previous_group));
-			#endif
 		#endif
 
 		total_capacity += capacity;
@@ -352,8 +351,15 @@ private:
 					}
 					else
 				#endif
-				plf::uninitialized_copy(start_pointer, current_copy_group->end, top_element, static_cast<allocator_type &>(*this));
-				top_element += current_copy_group->end - start_pointer;
+				{
+					plf::uninitialized_copy(start_pointer, current_copy_group->end, top_element, static_cast<allocator_type &>(*this));
+				}
+				
+				const size_type length = current_copy_group->end - start_pointer;
+				top_element += length;
+				#ifdef PLF_EXCEPTIONS
+					total_size += length; // Put here in case a subsequent group copy throws an exception, in order to destroy already-constructed elements
+				#endif
 				current_copy_group = current_copy_group->next_group;
 				start_pointer = current_copy_group->elements;
 			}
@@ -366,7 +372,10 @@ private:
 				}
 				else
 			#endif
-			plf::uninitialized_copy(start_pointer, source.top_element + 1, top_element, static_cast<allocator_type &>(*this));
+			{
+				plf::uninitialized_copy(start_pointer, source.top_element + 1, top_element, static_cast<allocator_type &>(*this));
+			}
+			
 			top_element += source.top_element - start_pointer; // This should make top_element == the last "pushed" element, rather than the one past it
 			end_element = top_element + 1; // Since we have created a single group where capacity == size, this is correct
 			total_size = source.total_size;
@@ -645,11 +654,14 @@ private:
 				initialize();
 			}
 		}
-		else if (++top_element == end_element)
+		else if (top_element + 1 == end_element)
 		{
 			progress_to_next_group();
 		}
-
+		else
+		{
+			++top_element;
+		}
 
 		#ifdef PLF_EXCEPTIONS_SUPPORT
 			#ifdef PLF_TYPE_TRAITS_SUPPORT
